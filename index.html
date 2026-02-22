@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Number to English</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f0f4f8;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 40px;
+      width: 480px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.1);
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      color: #1a202c;
+      margin-bottom: 8px;
+    }
+
+    p.subtitle {
+      color: #718096;
+      font-size: 0.9rem;
+      margin-bottom: 28px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #4a5568;
+      margin-bottom: 8px;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 14px 16px;
+      font-size: 1.3rem;
+      border: 2px solid #e2e8f0;
+      border-radius: 10px;
+      outline: none;
+      transition: border-color 0.2s;
+      color: #1a202c;
+    }
+
+    input[type="text"]:focus {
+      border-color: #667eea;
+    }
+
+    .result-box {
+      margin-top: 24px;
+      background: #f7f8ff;
+      border: 2px solid #e8eaf6;
+      border-radius: 10px;
+      padding: 20px;
+      min-height: 70px;
+      display: flex;
+      align-items: center;
+    }
+
+    .result-text {
+      font-size: 1.15rem;
+      color: #3730a3;
+      font-weight: 500;
+      word-break: break-word;
+      line-height: 1.6;
+    }
+
+    .result-text.placeholder {
+      color: #a0aec0;
+      font-weight: 400;
+      font-size: 0.95rem;
+    }
+
+    .result-text.error {
+      color: #e53e3e;
+      font-size: 0.95rem;
+    }
+
+    .copy-btn {
+      margin-top: 16px;
+      width: 100%;
+      padding: 12px;
+      background: #667eea;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .copy-btn:hover { background: #5a67d8; }
+    .copy-btn:active { background: #4c51bf; }
+    .copy-btn:disabled { background: #cbd5e0; cursor: default; }
+
+    .copied-msg {
+      text-align: center;
+      font-size: 0.8rem;
+      color: #38a169;
+      margin-top: 8px;
+      height: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Number → English</h1>
+    <p class="subtitle">数字を英語のテキストに変換します（例: 2000 → two thousand）</p>
+
+    <label for="numInput">数字を入力</label>
+    <input type="text" id="numInput" placeholder="例: 2000" autocomplete="off" />
+
+    <div class="result-box">
+      <span class="result-text placeholder" id="resultText">ここに結果が表示されます</span>
+    </div>
+
+    <button class="copy-btn" id="copyBtn" disabled>コピー</button>
+    <div class="copied-msg" id="copiedMsg"></div>
+  </div>
+
+  <script>
+    const ones = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
+                  'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen',
+                  'seventeen', 'eighteen', 'nineteen'];
+    const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+
+    function convertChunk(n) {
+      if (n === 0) return '';
+      if (n < 20) return ones[n];
+      if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 ? '-' + ones[n % 10] : '');
+      return ones[Math.floor(n / 100)] + ' hundred' + (n % 100 ? ' ' + convertChunk(n % 100) : '');
+    }
+
+    function numberToWords(n) {
+      if (n === 0) return 'zero';
+
+      const isNeg = n < 0;
+      let abs = Math.abs(n);
+
+      const groups = [
+        { value: 1e15, name: 'quadrillion' },
+        { value: 1e12, name: 'trillion' },
+        { value: 1e9,  name: 'billion' },
+        { value: 1e6,  name: 'million' },
+        { value: 1e3,  name: 'thousand' },
+        { value: 1,    name: '' }
+      ];
+
+      let parts = [];
+      for (const g of groups) {
+        const chunk = Math.floor(abs / g.value);
+        if (chunk > 0) {
+          const word = convertChunk(chunk) + (g.name ? ' ' + g.name : '');
+          parts.push(word.trim());
+          abs %= g.value;
+        }
+      }
+
+      return (isNeg ? 'negative ' : '') + parts.join(', ');
+    }
+
+    function convert(raw) {
+      const cleaned = raw.replace(/,/g, '').trim();
+      if (cleaned === '') return null;
+
+      if (!/^-?\d+(\.\d+)?$/.test(cleaned)) return { error: '整数または小数を入力してください' };
+
+      if (cleaned.includes('.')) {
+        const [intPart, decPart] = cleaned.split('.');
+        const intNum = parseInt(intPart, 10);
+        if (Math.abs(intNum) > 999999999999999) return { error: '対応範囲を超えています（999兆以下）' };
+
+        const intWords = numberToWords(intNum);
+        const decWords = decPart.split('').map(d => ones[parseInt(d)] || 'zero').join(' ');
+        return { result: intWords + ' point ' + decWords };
+      }
+
+      const num = parseInt(cleaned, 10);
+      if (Math.abs(num) > 999999999999999) return { error: '対応範囲を超えています（999兆以下）' };
+      return { result: numberToWords(num) };
+    }
+
+    const input    = document.getElementById('numInput');
+    const resultEl = document.getElementById('resultText');
+    const copyBtn  = document.getElementById('copyBtn');
+    const copiedMsg = document.getElementById('copiedMsg');
+
+    input.addEventListener('input', () => {
+      copiedMsg.textContent = '';
+      const val = input.value;
+      if (!val.trim()) {
+        resultEl.textContent = 'ここに結果が表示されます';
+        resultEl.className = 'result-text placeholder';
+        copyBtn.disabled = true;
+        return;
+      }
+      const out = convert(val);
+      if (!out) {
+        resultEl.textContent = 'ここに結果が表示されます';
+        resultEl.className = 'result-text placeholder';
+        copyBtn.disabled = true;
+      } else if (out.error) {
+        resultEl.textContent = out.error;
+        resultEl.className = 'result-text error';
+        copyBtn.disabled = true;
+      } else {
+        resultEl.textContent = out.result;
+        resultEl.className = 'result-text';
+        copyBtn.disabled = false;
+      }
+    });
+
+    copyBtn.addEventListener('click', () => {
+      navigator.clipboard.writeText(resultEl.textContent).then(() => {
+        copiedMsg.textContent = 'コピーしました！';
+        setTimeout(() => { copiedMsg.textContent = ''; }, 2000);
+      });
+    });
+
+    input.focus();
+  </script>
+</body>
+</html>
